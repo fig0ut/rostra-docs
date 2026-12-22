@@ -128,6 +128,7 @@
       "multiplex",
       "v2ray-transport",
       "xhttp",
+      "vless-encryption",
       "udp-over-tcp",
       "udp-nat",
       "tcp-brutal",

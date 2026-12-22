@@ -1,0 +1,67 @@
+---
+title: VLESS Encryption
+---
+
+Configure `decryption` on the [VLESS inbound](/configuration/inbound/vless/#decryption) and
+`encryption` on the [VLESS outbound](/configuration/outbound/vless/#encryption).
+
+Omitting the field, leaving it empty or setting it to `none` disables encryption.
+
+<Callout type="warn">
+
+When encryption is enabled, leave `flow` empty on the outbound and for every user on the inbound.
+
+</Callout>
+
+### Inbound
+
+```json
+{
+  "decryption": "mlkem768x25519plus.native.600s.<private-key>"
+}
+```
+
+### Outbound
+
+```json
+{
+  "encryption": "mlkem768x25519plus.native.0rtt.<public-key>"
+}
+```
+
+### Fields
+
+Each value starts with `mlkem768x25519plus`, followed by the mode, handshake setting and key, separated by dots.
+
+#### Mode
+
+The client and server must use the same mode.
+
+| Mode     | Description                                          |
+|----------|------------------------------------------------------|
+| `native` | No additional obfuscation.                           |
+| `xorpub` | Obfuscate the public key exchange.                   |
+| `random` | Obfuscate the public key exchange and record headers. |
+
+#### Handshake
+
+On the client, `1rtt` always performs a full handshake.
+`0rtt` allows session resumption after the first full handshake.
+
+On the server, specify the session ticket lifetime in seconds, from `0` to `65535`.
+A single value selects a lifetime between half that value and the full value.
+For example, `600s` is equivalent to the inclusive range `300-600s`.
+
+Use `600-600s` for a fixed lifetime of 600 seconds. Use `0s` to disable session resumption.
+
+#### Key
+
+Use the server's private key on the inbound and the corresponding public key on the outbound.
+Encode each key using unpadded base64url.
+
+| Key type   | Inbound private key | Outbound public key |
+|------------|---------------------|---------------------|
+| X25519     | 32 bytes            | 32 bytes            |
+| ML-KEM-768 | 64-byte seed        | 1184 bytes          |
+
+Only one key pair is supported. Relay key chains and custom handshake padding are not supported.
