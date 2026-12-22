@@ -9,6 +9,7 @@ title: Selector
   "type": "selector",
   "tag": "select",
   
+  "outbound_set": [],
   "outbounds": [
     "proxy-a",
     "proxy-b",
@@ -27,15 +28,45 @@ The selector can only be controlled through the [Clash API](/configuration/exper
 
 ### Fields
 
+#### outbound_set
+
+List of [outbound set](/configuration/outbound-set/) tags to select from. A single tag is also accepted.
+
+Members are appended to `outbounds` in the order of the sets, preserving the order within each set.
+Tags already listed are skipped.
+
 #### outbounds
 
-**Required**
+**Required if `outbound_set` is empty**
 
 List of outbound tags to select.
 
 #### default
 
-The default outbound tag. The first outbound will be used if empty.
+The default outbound tag. It must appear in `outbounds` or belong to a set listed in `outbound_set`.
+
+The first outbound will be used if empty. If only `outbound_set` is specified, this is the first member of the first set.
+
+For a set member, use its full [member tag](/configuration/outbound-set/#member-tags), such as `proxies/node-a`.
+
+```json
+{
+  "type": "selector",
+  "tag": "select",
+  "outbound_set": ["proxies"],
+  "default": "proxies/node-a"
+}
+```
+
+<Callout type="info">
+
+When the [cache file](/configuration/experimental/cache-file/) is enabled, a saved selection takes precedence over `default`
+if the selected outbound is still in the group.
+
+</Callout>
+
+If a set update removes the selected outbound, the selector switches to `default`.
+If `default` is empty or no longer available, the selector uses the first outbound.
 
 #### interrupt_exist_connections
 

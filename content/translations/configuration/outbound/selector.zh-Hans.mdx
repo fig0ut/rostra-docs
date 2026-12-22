@@ -9,6 +9,7 @@ title: Selector
   "type": "selector",
   "tag": "select",
 
+  "outbound_set": [],
   "outbounds": [
     "proxy-a",
     "proxy-b",
@@ -27,15 +28,44 @@ title: Selector
 
 ### 字段
 
+#### outbound_set
+
+用于选择的[出站集合](/configuration/outbound-set/)标签列表，也可以指定单个标签。
+
+集合成员按 `outbound_set` 中的顺序追加到 `outbounds` 末尾。
+每个集合保留原有的成员顺序，已列出的标签不会重复添加。
+
 #### outbounds
 
-**必填**
+**当 `outbound_set` 为空时必填**
 
 用于选择的出站标签列表。
 
 #### default
 
-默认的出站标签。默认使用第一个出站。
+默认的出站标签。必须是 `outbounds` 中的标签或所引用的出站集合中的成员标签。
+
+留空时使用第一个出站。若仅配置了 `outbound_set`，则使用第一个集合的第一个成员。
+
+指定集合成员时，使用完整的[成员标签](/configuration/outbound-set/#成员标签)，例如 `proxies/node-a`。
+
+```json
+{
+  "type": "selector",
+  "tag": "select",
+  "outbound_set": ["proxies"],
+  "default": "proxies/node-a"
+}
+```
+
+<Callout type="info">
+
+启用[缓存文件](/configuration/experimental/cache-file/)后，如果上次选中的出站仍在组内，则优先使用该出站。
+
+</Callout>
+
+出站集合更新时，若当前选中的出站已被移除，则使用 `default` 指定的出站。
+若未指定 `default` 或该出站也已被移除，则使用第一个出站。
 
 #### interrupt_exist_connections
 

@@ -1,0 +1,250 @@
+---
+title: 出站集合
+---
+
+在顶层 `outbound_set` 字段中定义一组出站，
+供 [Selector](/configuration/outbound/selector/) 和 [URLTest](/configuration/outbound/urltest/) 共享。
+
+### 结构
+
+<Tabs items={["内联", "本地文件", "远程文件"]}>
+<Tab value="内联">
+
+```json
+{
+  "type": "inline", // 可选
+  "tag": "proxies",
+  "outbounds": [
+    {
+      "type": "socks",
+      "tag": "node-a",
+      "server": "127.0.0.1",
+      "server_port": 1080
+    }
+  ],
+  "override": {}
+}
+```
+
+</Tab>
+<Tab value="本地文件">
+
+```json
+{
+  "type": "local",
+  "tag": "proxies", // 或 []
+  "format": "source",
+  "path": "proxies.json",
+  "override": {}
+}
+```
+
+</Tab>
+<Tab value="远程文件">
+
+<Callout type="info">
+
+启用 [`experimental.cache_file.enabled`](/configuration/experimental/cache-file/#enabled) 后会缓存远程出站集合。
+
+</Callout>
+
+```json
+{
+  "type": "remote",
+  "tag": "proxies", // 或 []
+  "format": "source",
+  "url": "https://example.org/proxies.json",
+  "initial_path": "proxies.json",
+  "http_client": {}, // 或客户端标签
+  "update_interval": "1d",
+  "override": {}
+}
+```
+
+</Tab>
+</Tabs>
+
+### 字段
+
+#### type
+
+出站集合的类型，可选值为 `inline`、`local` 和 `remote`。
+
+默认使用 `inline`。
+
+#### tag
+
+**必填**
+
+出站集合的标签。必须唯一、非空且不能包含 `/`。
+
+本地和远程集合可以使用标签列表，一次定义多个共享其他选项的集合。
+指定多个标签时，`path`、`url` 和已配置的 `initial_path` 中都必须包含 `{tag}` 占位符。
+加载时，`{tag}` 会替换为各个集合的标签。
+
+内联集合只能指定一个标签。
+
+#### override
+
+覆盖集合中每个成员的出站字段。
+
+```json
+{
+  "override": {
+    "detour": "relay"
+  }
+}
+```
+
+对象递归合并，数组和标量替换原值，`null` 删除字段。
+显式设置的 `false`、`0` 和空字符串都会保留。
+
+不能覆盖 `type` 和 `tag`。每个成员的出站类型都必须支持所指定的字段。
+
+若源文件中的 `detour` 指向同一集合的另一个成员，可直接使用该成员的标签。
+`override` 中的 `detour` 必须使用完整的出站标签，例如 `relay` 或 `another-set/relay`。
+缺少依赖或存在循环依赖时，配置检查将失败。
+
+### 内联字段
+
+#### outbounds
+
+**必填**
+
+非空的[出站](/configuration/outbound/)列表。每个出站的 `tag` 必须非空且在集合内唯一。
+
+集合成员不能是 `selector` 或 `urltest` 出站。
+
+### 本地或远程字段
+
+#### format
+
+**当 `path` 或 `url` 的路径不以 `.json` 结尾时必填**
+
+出站集合的文件格式。仅支持 [`source`](/configuration/outbound-set/source-format/)。
+源文件大小上限为 16 MiB。
+
+### 本地字段
+
+#### path
+
+**必填**
+
+出站集合的文件路径。相对路径基于配置的工作目录解析。
+
+检查配置、启动或重新加载配置时会读取集合。修改本地文件后，需重新加载配置才能生效。
+
+### 远程字段
+
+#### url
+
+**必填**
+
+出站集合的下载 URL。支持 HTTP 和 HTTPS，下载超时为 `30s`。
+
+#### initial_path
+
+出站集合初始内容的文件路径。
+
+启动时优先读取缓存。若没有可用的缓存，则读取 `initial_path` 指定的文件。
+使用缓存或初始文件时，启动后会立即在后台更新集合。
+若两者均不可用，则必须先成功下载集合才能启动。
+
+<Callout type="info">
+
+如果下载集合所用的 HTTP 客户端依赖该集合中的成员，请提供可用的缓存或配置 `initial_path`。
+否则，初次下载会因循环依赖而失败，不会自动改用直连。
+
+</Callout>
+
+#### http_client
+
+用于下载出站集合的 [HTTP 客户端](/configuration/shared/http-client/)。接受客户端标签或内联配置。
+
+留空时使用 [`default_http_client`](/configuration/route/#default_http_client) 指定的客户端。
+未指定默认客户端时，使用顶层 `http_clients` 的第一项。未配置 HTTP 客户端时，使用直连。
+
+初次下载可以使用可独立使用的出站，包括内联集合、本地集合和已加载的远程集合中的成员。
+
+`http_client` 控制下载集合时使用的连接。[`override.detour`](#override) 控制如何连接集合中的成员。
+
+#### update_interval
+
+远程出站集合的更新间隔。留空或为 `0` 时使用 `1d`，不能为负值。
+
+若启动时已成功下载集合，首次更新将在此间隔后进行。更新失败后按同一间隔重试。
+
+### 成员标签
+
+成员的完整出站标签为 `<集合标签>/<成员标签>`。例如，`proxies` 中的 `node-a` 注册为 `proxies/node-a`。
+在路由规则、出站引用和选择器的 [`default`](/configuration/outbound/selector/#default) 中使用完整标签。
+完整标签不能与已有出站或端点的标签冲突。
+
+引用同一集合的出站组共享该集合的出站实例。
+若需对同一份源文件应用不同的覆盖配置，请使用不同的标签定义多个集合。
+每个集合会创建独立的出站实例。
+
+### 更新
+
+远程集合的成员、覆盖配置和依赖都通过验证，且新出站成功启动后，更新才会生效。
+更新失败时，原有集合及其缓存保持不变。
+
+Selector 和 URLTest 的成员随集合更新。选择器优先保留当前选中的出站。
+若该出站已被移除，则使用 `default` 指定的出站。若默认出站也不可用，则选择第一个成员。
+仅在首次加载配置时要求指定的默认出站存在。
+
+未变更的成员保留原有实例和连接池。变更的成员及依赖它们的集合成员将被替换。
+新连接使用更新后的配置，现有连接继续使用原有实例，直到连接关闭。
+Selector 和 URLTest 的 `interrupt_exist_connections` 设置仍然生效。
+由于 TUN 分发器会保留已关联的端口，用于 TUN 流转发的实例会保留到程序退出。
+
+如果路由、`detour`、HTTP 客户端或出站组的 `outbounds` 仍在引用某个成员，则无法通过更新移除它。
+若新旧实例共存会形成循环依赖，则更新会被拒绝。请重新加载配置以应用此类更改。
+
+### 缓存
+
+启用缓存后，远程源文件保存在 `<cache_file.path>.outbound-set` 目录中。
+若 `cache_file.path` 为空，则使用 `cache.db.outbound-set`。
+
+缓存由缓存 ID、集合标签和 URL 共同标识。读取缓存时会应用当前的 `override` 配置。
+缓存文件权限为 `0600`。
+
+初次下载的源文件在出站创建成功后写入缓存。后续更新在新成员启动且更新生效后写入缓存。
+
+### 示例
+
+以下配置加载 [`proxies.json`](/configuration/outbound-set/source-format/#示例)，通过 `relay` 连接所选的代理。
+
+```json
+{
+  "outbound_set": [
+    {
+      "type": "local",
+      "tag": "proxies",
+      "path": "proxies.json",
+      "override": {
+        "detour": "relay"
+      }
+    }
+  ],
+  "outbounds": [
+    {
+      "type": "selector",
+      "tag": "exit",
+      "outbound_set": ["proxies"],
+      "default": "proxies/node-a"
+    },
+    {
+      "type": "socks",
+      "tag": "relay",
+      "server": "127.0.0.1",
+      "server_port": 1081
+    }
+  ],
+  "route": {
+    "final": "exit"
+  }
+}
+```
+
+连接路径为客户端 → `relay` → 所选代理 → 目标地址。

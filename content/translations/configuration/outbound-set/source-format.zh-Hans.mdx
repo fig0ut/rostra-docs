@@ -1,0 +1,48 @@
+---
+title: 源文件格式
+---
+
+### 结构
+
+```json
+{
+  "version": 1,
+  "outbounds": []
+}
+```
+
+### 字段
+
+#### version
+
+**必填**
+
+出站集合源文件的版本。仅支持 `1`。
+
+#### outbounds
+
+**必填**
+
+非空的[出站](/configuration/outbound/)列表。每个出站的 `tag` 必须非空且在集合内唯一。
+
+集合成员不能是 `selector` 或 `urltest` 出站。
+
+引用成员时，需在标签前加上集合标签和 `/`。参阅[成员标签](/configuration/outbound-set/#成员标签)了解详情。
+
+### 示例
+
+[出站集合示例](/configuration/outbound-set/#示例)中的 `proxies.json` 包含一个 SOCKS 出站。
+
+```json
+{
+  "version": 1,
+  "outbounds": [
+    {
+      "type": "socks",
+      "tag": "node-a",
+      "server": "127.0.0.1",
+      "server_port": 1080
+    }
+  ]
+}
+```

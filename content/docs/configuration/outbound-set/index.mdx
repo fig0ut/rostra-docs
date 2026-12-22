@@ -1,0 +1,256 @@
+---
+title: outbound-set
+---
+
+Define outbound sets in the top-level `outbound_set` field to share outbounds between
+[Selector](/configuration/outbound/selector/) and [URLTest](/configuration/outbound/urltest/) groups.
+
+### Structure
+
+<Tabs items={["Inline", "Local File", "Remote File"]}>
+<Tab value="Inline">
+
+```json
+{
+  "type": "inline", // optional
+  "tag": "proxies",
+  "outbounds": [
+    {
+      "type": "socks",
+      "tag": "node-a",
+      "server": "127.0.0.1",
+      "server_port": 1080
+    }
+  ],
+  "override": {}
+}
+```
+
+</Tab>
+<Tab value="Local File">
+
+```json
+{
+  "type": "local",
+  "tag": "proxies", // or []
+  "format": "source",
+  "path": "proxies.json",
+  "override": {}
+}
+```
+
+</Tab>
+<Tab value="Remote File">
+
+<Callout type="info">
+
+Remote outbound sets are cached when [`experimental.cache_file.enabled`](/configuration/experimental/cache-file/#enabled) is enabled.
+
+</Callout>
+
+```json
+{
+  "type": "remote",
+  "tag": "proxies", // or []
+  "format": "source",
+  "url": "https://example.org/proxies.json",
+  "initial_path": "proxies.json",
+  "http_client": {}, // or a client tag
+  "update_interval": "1d",
+  "override": {}
+}
+```
+
+</Tab>
+</Tabs>
+
+### Fields
+
+#### type
+
+Type of outbound set. Available values are `inline`, `local` and `remote`.
+
+`inline` will be used if empty.
+
+#### tag
+
+**Required**
+
+Tag of the outbound set. It must be unique and nonempty. The tag cannot contain `/`.
+
+For local and remote sets, specify a list of tags to define multiple sets with the same options.
+When specifying multiple tags, include `{tag}` in each applicable field (`path`, `url` and `initial_path`).
+Each set replaces `{tag}` with its own tag.
+
+Inline sets accept a single tag.
+
+#### override
+
+Outbound fields to override for every member of the set.
+
+```json
+{
+  "override": {
+    "detour": "relay"
+  }
+}
+```
+
+Objects merge recursively. Arrays and scalar values replace the original values.
+Use `null` to remove a field. Explicit values of `false`, `0` and empty strings are preserved.
+
+Each member must support the specified fields. The `type` and `tag` fields cannot be overridden.
+
+In the source, a `detour` that names another member resolves within the same set.
+In `override`, use the full outbound tag for `detour`, such as `relay` or `another-set/relay`.
+Missing or circular dependencies cause configuration checks to fail.
+
+### Inline Fields
+
+#### outbounds
+
+**Required**
+
+A nonempty list of [outbounds](/configuration/outbound/). Each outbound must have a nonempty `tag` unique within the set.
+
+The set cannot contain `selector` or `urltest` outbounds.
+
+### Local or Remote Fields
+
+#### format
+
+**Required unless `path` or the URL path ends in `.json`**
+
+File format of the outbound set. Only [`source`](/configuration/outbound-set/source-format/) is supported.
+The maximum file size is 16 MiB.
+
+### Local Fields
+
+#### path
+
+**Required**
+
+File path of the outbound set. Relative paths are resolved against the configured working directory.
+
+Sets are loaded when checking, starting or reloading the configuration.
+Reload the configuration to apply changes to a local file.
+
+### Remote Fields
+
+#### url
+
+**Required**
+
+Download URL of the outbound set. HTTP and HTTPS are supported. The download timeout is `30s`.
+
+#### initial_path
+
+File path of the initial outbound set.
+
+At startup, the cached set is loaded first. If no usable cache is available, the file specified by `initial_path` is used.
+In either case, the set is refreshed in the background immediately after startup.
+If neither source is available, the initial download must succeed before startup can continue.
+
+<Callout type="info">
+
+If the HTTP client needs a member of the set to download it, provide a usable cache or configure `initial_path`.
+Otherwise, the initial download fails because of the circular dependency. It never falls back to a direct connection.
+
+</Callout>
+
+#### http_client
+
+[HTTP client](/configuration/shared/http-client/) for downloading the outbound set. Accepts a client tag or an inline configuration.
+
+If empty, the client specified by [`default_http_client`](/configuration/route/#default_http_client) is used.
+If no default is specified, the first entry in the top-level `http_clients` list is used.
+Downloads use a direct connection if no HTTP client is configured.
+
+Initial downloads can use any independently available outbound, including members of inline, local or previously loaded remote sets.
+
+`http_client` controls how the set is downloaded. [`override.detour`](#override) controls how its members are reached.
+
+#### update_interval
+
+Update interval for the remote outbound set. `1d` will be used if empty or `0`. Negative values are invalid.
+
+After a successful initial download, the first update occurs after this interval.
+Failed updates are retried after the same interval.
+
+### Member Tags
+
+The full outbound tag of a member is `<set-tag>/<member-tag>`. For example, `node-a` in `proxies` becomes `proxies/node-a`.
+Use this tag in route rules, explicit outbound references and the selector's [`default`](/configuration/outbound/selector/#default).
+It must not conflict with an existing outbound or endpoint tag.
+
+Groups referencing the same set share its outbound instances.
+To apply different overrides to the same source, define separate sets with different tags.
+Each set creates its own outbound instances.
+
+### Updates
+
+A remote update takes effect only after the members, overrides and dependencies pass validation and all new outbounds start.
+If the update fails, the running set and its cache remain unchanged.
+
+Selector and URLTest groups follow changes to the set. A selector keeps its selection if the tag still exists.
+Otherwise, it uses `default` if available, then the first member.
+A configured default must exist when the configuration is first loaded, but can disappear during an update.
+
+Unchanged members keep their instances and connection pools. Changed members and any set members that depend on them are replaced.
+New connections use the updated configuration. Existing connections keep their original instances until they close.
+The `interrupt_exist_connections` setting for Selector and URLTest still applies.
+Instances used for TUN flow forwarding are retained until shutdown because TUN dispatchers keep their attached ports.
+
+An update cannot remove a member still referenced by a route, a `detour`, an HTTP client or a group's explicit `outbounds`.
+Updates are also rejected if keeping the old and new instances together would create a circular dependency.
+Reload the configuration to apply such changes.
+
+### Cache
+
+When caching is enabled, remote sources are stored in `<cache_file.path>.outbound-set`.
+If `cache_file.path` is empty, the directory is `cache.db.outbound-set`.
+
+The cache key consists of the cache ID, set tag and URL. The current `override` values apply when a cached source is loaded.
+Cache files use mode `0600`.
+
+Initial downloads are saved after the outbounds are created successfully.
+Subsequent downloads are saved after the new members start and the update takes effect.
+
+### Example
+
+The following configuration loads [`proxies.json`](/configuration/outbound-set/source-format/#example)
+and connects to the selected proxy through `relay`.
+
+```json
+{
+  "outbound_set": [
+    {
+      "type": "local",
+      "tag": "proxies",
+      "path": "proxies.json",
+      "override": {
+        "detour": "relay"
+      }
+    }
+  ],
+  "outbounds": [
+    {
+      "type": "selector",
+      "tag": "exit",
+      "outbound_set": ["proxies"],
+      "default": "proxies/node-a"
+    },
+    {
+      "type": "socks",
+      "tag": "relay",
+      "server": "127.0.0.1",
+      "server_port": 1081
+    }
+  ],
+  "route": {
+    "final": "exit"
+  }
+}
+```
+
+The connection path is client → `relay` → selected proxy → destination.

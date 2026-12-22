@@ -9,6 +9,7 @@ title: URLTest
   "type": "urltest",
   "tag": "auto",
   
+  "outbound_set": [],
   "outbounds": [
     "proxy-a",
     "proxy-b",
@@ -24,9 +25,16 @@ title: URLTest
 
 ### 字段
 
+#### outbound_set
+
+用于测试的[出站集合](/configuration/outbound-set/)标签列表，也可以指定单个标签。
+
+集合成员按 `outbound_set` 中的顺序追加到 `outbounds` 末尾。
+每个集合保留原有的成员顺序，已列出的标签不会重复添加。
+
 #### outbounds
 
-**必填**
+**当 `outbound_set` 为空时必填**
 
 用于测试的出站标签列表。
 

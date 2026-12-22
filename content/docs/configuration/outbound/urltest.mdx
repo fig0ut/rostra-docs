@@ -9,6 +9,7 @@ title: URLTest
   "type": "urltest",
   "tag": "auto",
   
+  "outbound_set": [],
   "outbounds": [
     "proxy-a",
     "proxy-b",
@@ -24,9 +25,16 @@ title: URLTest
 
 ### Fields
 
+#### outbound_set
+
+List of [outbound set](/configuration/outbound-set/) tags to test. A single tag is also accepted.
+
+Members are appended to `outbounds` in the order of the sets, preserving the order within each set.
+Tags already listed are skipped.
+
 #### outbounds
 
-**Required**
+**Required if `outbound_set` is empty**
 
 List of outbound tags to test.
 

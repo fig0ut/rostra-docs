@@ -64,6 +64,7 @@
       "...ntp",
       "...certificate",
       "route",
+      "outbound-set",
       "rule-set",
       "experimental",
       "shared",
@@ -104,6 +105,10 @@
   "configuration/route": {
     "title": "Route",
     "pages": ["geoip", "geosite", "rule", "rule_action", "sniff"]
+  },
+  "configuration/outbound-set": {
+    "title": "Outbound Set",
+    "pages": ["source-format"]
   },
   "configuration/rule-set": {
     "title": "Rule Set",

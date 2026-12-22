@@ -1,0 +1,49 @@
+---
+title: Source Format
+---
+
+### Structure
+
+```json
+{
+  "version": 1,
+  "outbounds": []
+}
+```
+
+### Fields
+
+#### version
+
+**Required**
+
+Version of the outbound set file. Only `1` is supported.
+
+#### outbounds
+
+**Required**
+
+A nonempty list of [outbounds](/configuration/outbound/). Each outbound must have a nonempty `tag` unique within the set.
+
+The set cannot contain `selector` or `urltest` outbounds.
+
+Prefix the tag with the set tag and `/` when referencing a member.
+See [Member Tags](/configuration/outbound-set/#member-tags) for details.
+
+### Example
+
+The `proxies.json` file in the [outbound set example](/configuration/outbound-set/#example) defines a single SOCKS outbound.
+
+```json
+{
+  "version": 1,
+  "outbounds": [
+    {
+      "type": "socks",
+      "tag": "node-a",
+      "server": "127.0.0.1",
+      "server_port": 1080
+    }
+  ]
+}
+```
