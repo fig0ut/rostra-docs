@@ -2,16 +2,22 @@
 title: Docker
 ---
 
+<Callout type="info">
+
+如果镜像尚未发布，请在仓库根目录运行 `docker build -t rostra .`，并将下方的镜像名称替换为 `rostra`。
+
+</Callout>
+
 ## 命令
 
 ```bash
 docker run -d \
-  -v /etc/sing-box:/etc/sing-box/ \
-  --name=sing-box \
+  -v /etc/rostra:/etc/rostra/ \
+  --name=rostra \
   --restart=always \
-  ghcr.io/sagernet/sing-box \
-  -D /var/lib/sing-box \
-  -C /etc/sing-box/ run
+  ghcr.io/fig0ut/rostra \
+  -D /var/lib/rostra \
+  -C /etc/rostra/ run
 ```
 
 ## Compose
@@ -19,11 +25,11 @@ docker run -d \
 ```yaml
 version: "3.8"
 services:
-  sing-box:
-    image: ghcr.io/sagernet/sing-box
-    container_name: sing-box
+  rostra:
+    image: ghcr.io/fig0ut/rostra
+    container_name: rostra
     restart: always
     volumes:
-      - /etc/sing-box:/etc/sing-box/
-    command: -D /var/lib/sing-box -C /etc/sing-box/ run
+      - /etc/rostra:/etc/rostra/
+    command: -D /var/lib/rostra -C /etc/rostra/ run
 ```

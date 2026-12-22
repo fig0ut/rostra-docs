@@ -1,0 +1,65 @@
+---
+title: Migrate from sing-box
+---
+
+Rostra uses a separate executable, service and data directory.
+Installing Rostra leaves your sing-box configuration and state in place.
+
+## Names and paths
+
+| Item | sing-box | Rostra |
+| --- | --- | --- |
+| Command | `sing-box` | `rostra` |
+| Go module | `github.com/sagernet/sing-box` | `github.com/fig0ut/rostra` |
+| systemd service | `sing-box.service` | `rostra.service` |
+| systemd service account | `root` | `root` |
+| Configuration directory | `/etc/sing-box` | `/etc/rostra` |
+| State directory | `/var/lib/sing-box` | `/var/lib/rostra` |
+| Local configuration directory | `/usr/local/etc/sing-box` | `/usr/local/etc/rostra` |
+| Container image | `ghcr.io/sagernet/sing-box` | `ghcr.io/fig0ut/rostra` |
+
+The scripts in `release/local` install the executable in `/usr/local/bin` and use
+`/usr/local/etc/rostra` for configuration. Shell completions use the command name `rostra`.
+
+OpenWrt packages use `/etc/config/rostra`, `/etc/rostra` and `/usr/share/rostra`.
+For OpenRC, set `ROSTRA_CONFIG` and `ROSTRA_WORKDIR` in `/etc/conf.d/rostra` to override the default paths.
+
+## Migrate an existing installation
+
+1. Back up your configuration, certificates, keys and state.
+2. [Install Rostra](/installation/build-from-source/) and copy the files your configuration uses
+   to the corresponding directories. Check absolute paths and file permissions.
+3. Validate the configuration. For a local installation, replace `/etc/rostra` with `/usr/local/etc/rostra`.
+
+   ```bash
+   rostra check -C /etc/rostra
+   ```
+
+4. If both services use the same ports, TUN interfaces or routing rules, stop sing-box
+   and wait for it to remove its network rules before starting Rostra.
+5. Start `rostra.service`, check its logs and update monitoring and automation to use the new service name.
+
+Configuration fields, protocol names and rule-set formats keep their upstream names.
+Check the [migration guide](/migration/) for changes between upstream versions.
+
+## Development and releases
+
+Build the CLI from `cmd/rostra` with `make build` or install it with `make install`.
+Go projects that depend on Rostra must use the module path `github.com/fig0ut/rostra`.
+
+`rostra version` identifies the fork. Version numbers follow the inherited Git tags.
+The [change log](/changelog/) and compatibility notes refer to upstream sing-box.
+The [JSON Schema](/configuration/schema/) follows the default branch of the Rostra repository.
+
+The documentation uses `http://localhost:3000` for local previews. Set `NEXT_PUBLIC_DOCS_URL`
+to your site's origin before building the documentation for another host.
+
+The Linux package workflow uploads to Gemfury only when you configure the
+`FURY_ACCOUNT` repository variable and `FURY_TOKEN` secret.
+Container images use `ghcr.io/fig0ut/rostra`.
+
+Graphical client submodules track upstream projects. Building them against the Rostra
+module may require changes to their imports. To enable the upstream client release jobs,
+set the repository variable `ENABLE_UPSTREAM_CLIENT_BUILDS` to `true`.
+Windows builds also require `BUILD_WINDOWS_CLIENT=true`. Signed Apple builds require
+`BUILD_APPLE_SIGNED_CLIENTS=true`.

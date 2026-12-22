@@ -62,7 +62,7 @@ export function resolveLinks(
       return tag;
     const [, path, suffix] = /^([^?#]*)(.*)$/.exec(href)!;
     if (
-      !/^\/(?:zh\/)?(?:$|(?:configuration|installation|manual|clients|migration|deprecated|changelog|support|sponsors)(?:\/|$))/.test(
+      !/^\/(?:zh\/)?(?:$|(?:configuration|installation|manual|clients|rostra-migration|migration|deprecated|changelog|support|sponsors)(?:\/|$))/.test(
         path,
       )
     )

@@ -15,11 +15,11 @@ import { appName } from "@/lib/shared";
 import { pageUrl } from "@/lib/navigation";
 
 const links = [
-  ["Installation", "installation/package-manager", Download],
+  ["Installation", "installation/build-from-source", Download],
   ["Graphical Clients", "clients", MonitorSmartphone],
   ["Configuration", "configuration", Boxes],
   ["Manual", "manual/proxy/client", BookOpen],
-  ["Migration", "migration", Route],
+  ["Migration", "rostra-migration", Route],
   ["Change Log", "changelog", History],
 ] as const;
 

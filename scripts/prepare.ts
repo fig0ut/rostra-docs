@@ -25,6 +25,14 @@ for (const file of await markdownFiles("content/translations")) {
   const match = /^(.*)\.([^.]+)\.mdx?$/.exec(file);
   if (!match || !translated.has(match[2]))
     throw new Error(`Invalid locale in ${file}`);
+  // Inherited translations of these pages still direct users to sing-box binaries and schemas.
+  if (
+    match[2] !== "zh-Hans" &&
+    /^(?:index|support|installation\/.*|configuration\/(?:index|schema))$/.test(
+      match[1],
+    )
+  )
+    continue;
   translated.get(match[2])!.add(getSlugs(match[1] + ".mdx").join("/"));
 }
 

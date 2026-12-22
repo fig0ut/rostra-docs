@@ -3,6 +3,7 @@
     "pages": [
       "index",
       "changelog",
+      "rostra-migration",
       "migration",
       "deprecated",
       "support",

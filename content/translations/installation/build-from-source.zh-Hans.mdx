@@ -2,28 +2,17 @@
 title: 从源代码构建
 ---
 
-## 要求
+## 环境要求
 
-### sing-box 1.15
+请使用符合 `go.mod` 要求的 Go 版本（目前为 Go 1.26.11 或更高版本）。
+发布工作流单独指定工具链版本。
 
-* Go 1.26.11 - ~
+先克隆 Rostra 仓库并进入项目目录。
 
-### sing-box 1.14
-
-* Go 1.26.0 - ~
-
-### sing-box 1.11
-
-* Go 1.23.1 - ~
-
-### sing-box 1.10
-
-* Go 1.20.0 - ~
-
-### sing-box 1.9
-
-* Go 1.18.5 - 1.22.x
-* Go 1.20.0 - 1.22.x，启用 `with_quic` 或 `with_utls` 标记时
+```bash
+git clone https://github.com/fig0ut/rostra.git
+cd rostra
+```
 
 ## 简单构建
 
@@ -31,7 +20,8 @@ title: 从源代码构建
 make
 ```
 
-或者构建二进制文件并将其安装到 `$GOBIN`：
+运行以下命令将二进制文件安装到 `$PREFIX/bin`。
+`PREFIX` 默认为 `go env GOPATH` 的输出。
 
 ```bash
 make install
@@ -46,7 +36,7 @@ TAGS="tag_a tag_b" make
 或
 
 ```bash
-go build -tags "tag_a tag_b" ./cmd/sing-box
+go build -tags "tag_a tag_b" ./cmd/rostra
 ```
 
 ## 构建标记
@@ -111,13 +101,13 @@ NaiveProxy 出站需要根据目标平台进行特殊的构建配置。
 
 使用 `with_purego` 标记。
 
-官方发布版本已包含 `libcronet.dll`。自行构建时，从 [cronet-go 发布页](https://github.com/sagernet/cronet-go/releases) 下载并放置在 `sing-box.exe` 相同目录或 `PATH` 中的任意目录。
+官方发布版本已包含 `libcronet.dll`。自行构建时，从 [cronet-go 发布页](https://github.com/sagernet/cronet-go/releases) 下载并放置在 `rostra.exe` 相同目录或 `PATH` 中的任意目录。
 
 ### Linux (purego, 仅 amd64/arm64)
 
 使用 `with_purego` 标记。
 
-官方发布版本已包含 `libcronet.so`。自行构建时，从 [cronet-go 发布页](https://github.com/sagernet/cronet-go/releases) 下载并放置在 sing-box 二进制文件相同目录或系统库路径中。
+官方发布版本已包含 `libcronet.so`。自行构建时，从 [cronet-go 发布页](https://github.com/sagernet/cronet-go/releases) 下载并放置在 Rostra 二进制文件相同目录或系统库路径中。
 
 ### Linux (CGO)
 

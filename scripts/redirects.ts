@@ -14,14 +14,14 @@ export async function writeRedirects(out: string, pages: Set<string>) {
     join(out, "index.html"),
     `<!doctype html>
 <meta charset="utf-8">
-<title>sing-box</title>
+<title>${appName}</title>
 <script>
 ${browserLanguage}
 const lang = ["#home", "#license"].includes(location.hash) ? "en" : preferred;
 location.replace("/" + lang + "${docsRoute}/" + location.search + location.hash);
 </script>
 <noscript><meta http-equiv="refresh" content="0;url=/en/docs/"></noscript>
-<a href="/en/docs/">sing-box</a>
+<a href="/en/docs/">${appName}</a>
 `,
   );
 
@@ -92,7 +92,7 @@ try {
       join(out, from, "index.html"),
       `<!doctype html>
 <meta charset="utf-8">
-<title>sing-box</title>
+<title>${appName}</title>
 <link rel="canonical" href="${site}${target}">
 <script>
 let target = ${JSON.stringify(target)};
@@ -101,7 +101,7 @@ ${rewrite}
 location.replace(target + location.search + hash);
 </script>
 <noscript><meta http-equiv="refresh" content="0;url=${target}"></noscript>
-<a href="${target}">sing-box</a>
+<a href="${target}">${appName}</a>
 `,
     );
   }

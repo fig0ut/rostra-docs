@@ -1,9 +1,10 @@
-export const appName = "sing-box";
+export const appName = "Rostra";
 export const docsRoute = "/docs";
-export const site = "https://sing-box.sagernet.org";
+export const site =
+  process.env.NEXT_PUBLIC_DOCS_URL?.replace(/\/+$/, "") || "http://localhost:3000";
 export const gitConfig = {
-  user: "SagerNet",
-  repo: "sing-box",
+  user: "fig0ut",
+  repo: "rostra",
   branch: "testing",
 };
 

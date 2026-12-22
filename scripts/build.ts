@@ -30,6 +30,7 @@ async function application() {
     define: {
       "process.env.NODE_ENV": JSON.stringify("production"),
       "process.env.GITHUB_SHA": JSON.stringify(process.env.GITHUB_SHA ?? ""),
+      "process.env.NEXT_PUBLIC_DOCS_URL": JSON.stringify(site),
     },
   });
 }
