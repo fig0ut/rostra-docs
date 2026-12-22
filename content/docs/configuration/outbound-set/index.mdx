@@ -2,8 +2,9 @@
 title: outbound-set
 ---
 
-Define outbound sets in the top-level `outbound_set` field to share outbounds between
-[Selector](/configuration/outbound/selector/) and [URLTest](/configuration/outbound/urltest/) groups.
+Define outbound sets in the top-level `outbound_set` field to share outbounds among
+[Selector](/configuration/outbound/selector/), [URLTest](/configuration/outbound/urltest/) and
+[LoadBalance](/configuration/outbound/loadbalance/) groups.
 
 ### Structure
 
@@ -113,7 +114,7 @@ Missing or circular dependencies cause configuration checks to fail.
 
 A nonempty list of [outbounds](/configuration/outbound/). Each outbound must have a nonempty `tag` unique within the set.
 
-The set cannot contain `selector` or `urltest` outbounds.
+The set cannot contain `selector`, `urltest` or `loadbalance` outbounds.
 
 ### Local or Remote Fields
 
@@ -192,7 +193,7 @@ Each set creates its own outbound instances.
 A remote update takes effect only after the members, overrides and dependencies pass validation and all new outbounds start.
 If the update fails, the running set and its cache remain unchanged.
 
-Selector and URLTest groups follow changes to the set. A selector keeps its selection if the tag still exists.
+Selector, URLTest and LoadBalance groups follow changes to the set. A selector keeps its selection if the tag still exists.
 Otherwise, it uses `default` if available, then the first member.
 A configured default must exist when the configuration is first loaded, but can disappear during an update.
 

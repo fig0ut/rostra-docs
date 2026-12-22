@@ -3,7 +3,8 @@ title: 出站集合
 ---
 
 在顶层 `outbound_set` 字段中定义一组出站，
-供 [Selector](/configuration/outbound/selector/) 和 [URLTest](/configuration/outbound/urltest/) 共享。
+供 [Selector](/configuration/outbound/selector/)、[URLTest](/configuration/outbound/urltest/) 和
+[LoadBalance](/configuration/outbound/loadbalance/) 共享。
 
 ### 结构
 
@@ -113,7 +114,7 @@ title: 出站集合
 
 非空的[出站](/configuration/outbound/)列表。每个出站的 `tag` 必须非空且在集合内唯一。
 
-集合成员不能是 `selector` 或 `urltest` 出站。
+集合成员不能是 `selector`、`urltest` 或 `loadbalance` 出站。
 
 ### 本地或远程字段
 
@@ -189,7 +190,7 @@ title: 出站集合
 远程集合的成员、覆盖配置和依赖都通过验证，且新出站成功启动后，更新才会生效。
 更新失败时，原有集合及其缓存保持不变。
 
-Selector 和 URLTest 的成员随集合更新。选择器优先保留当前选中的出站。
+Selector、URLTest 和 LoadBalance 的成员随集合更新。选择器优先保留当前选中的出站。
 若该出站已被移除，则使用 `default` 指定的出站。若默认出站也不可用，则选择第一个成员。
 仅在首次加载配置时要求指定的默认出站存在。
 

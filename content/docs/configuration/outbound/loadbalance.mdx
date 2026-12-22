@@ -1,0 +1,127 @@
+---
+title: LoadBalance
+---
+
+### Structure
+
+```json
+{
+  "type": "loadbalance",
+  "tag": "balance",
+
+  "outbound_set": [],
+  "outbounds": [
+    "proxy-a",
+    "proxy-b",
+    "proxy-c"
+  ],
+  "strategy": "consistent_hash",
+  "hash_key": "source_ip_domain",
+  "url": "",
+  "interval": "3m",
+  "idle_timeout": "30m"
+}
+```
+
+### Fields
+
+#### outbound_set
+
+List of [outbound set](/configuration/outbound-set/) tags to balance. A single tag is also accepted.
+
+Members are appended to `outbounds` in the order of the sets, preserving the order within each set.
+Tags already listed are skipped.
+
+#### outbounds
+
+**Required if `outbound_set` is empty**
+
+List of outbound tags to balance.
+
+#### strategy
+
+The load balancing strategy. `consistent_hash` will be used if empty.
+
+| Value             | Description                                                                    |
+|-------------------|--------------------------------------------------------------------------------|
+| `consistent_hash` | Select a member by [`hash_key`](#hash_key) using rendezvous hashing.            |
+| `round_robin`     | Select each eligible member in turn, with separate counters for TCP and UDP.    |
+
+With `consistent_hash`, reordering members does not affect selection.
+Adding or removing a member only remaps keys assigned to or from that member.
+
+An outbound is selected once per TCP connection or UDP association.
+Only members that support the requested network are eligible.
+If no member is eligible or the connection fails, the error is returned without trying another member.
+
+ICMP and layer 3 forwarding are not supported.
+
+#### hash_key
+
+**Only available when `strategy` is `consistent_hash`**
+
+The key used for hashing. `source_ip_domain` will be used if empty.
+
+| Value                | Description                                          |
+|----------------------|------------------------------------------------------|
+| `source_ip_domain`   | Source IP address and registrable destination domain. |
+| `source_ip_host`     | Source IP address and full destination hostname.      |
+| `destination_domain` | Registrable destination domain only.                 |
+
+By default, connections from the same client to subdomains of the same registrable domain use the same outbound.
+Different clients can use different outbounds. Changing `hash_key` only affects new connections.
+
+Registrable domains are determined using the Public Suffix List, including private suffixes.
+For example, `login.example.co.uk` and `api.example.co.uk` both use `example.co.uk`,
+while `alice.github.io` and `bob.github.io` remain separate.
+If a hostname has no registrable domain, the full hostname is used, as with `localhost`.
+
+All modes ignore ports, hostname case and trailing dots. Internationalized domain names are converted to ASCII.
+If no hostname is available, the destination IP address is used.
+If the source IP address is unavailable, only the destination is used.
+
+#### url
+
+The URL for health checks. `https://www.gstatic.com/generate_204` will be used if empty.
+
+Checks run at startup and after membership or network changes.
+Members that fail a check are excluded from new selections. Unchecked members remain eligible.
+
+For a nested selector, a check applies only to the outbound selected at the time of the check.
+A newly selected outbound remains eligible while it is checked.
+
+<Callout type="info">
+
+HTTP checks cannot verify UDP connectivity. UDP-only members skip these checks and remain eligible.
+
+</Callout>
+
+#### interval
+
+The health check interval. `3m` will be used if empty.
+
+The interval cannot exceed [`idle_timeout`](#idle_timeout).
+
+#### idle_timeout
+
+The idle timeout. `30m` will be used if empty.
+
+Periodic health checks pause when no new connections use the group for this duration.
+The next connection resumes checks.
+
+### Outbound Set Updates
+
+When an outbound set changes, unchanged members keep their health status.
+New or replaced members start with status `unknown`.
+The group runs health checks again. Existing connections continue to use their original outbound.
+
+### Status
+
+The group selects an outbound per connection and has no single selected member.
+Querying the group does not select a member or advance the round-robin counters.
+
+The [Clash API](/configuration/experimental/clash-api/) returns an empty `now` field.
+The `health` map is keyed by member tag. Each member's `status` is `unknown`, `healthy` or `unhealthy`.
+
+The daemon reports each member's test time and delay for this group.
+Groups with different health check URLs keep separate results.

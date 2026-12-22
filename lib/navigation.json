@@ -215,7 +215,8 @@
       "ssh",
       "dns",
       "selector",
-      "urltest"
+      "urltest",
+      "loadbalance"
     ]
   },
   "configuration/service": {
