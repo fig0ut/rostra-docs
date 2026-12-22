@@ -42,6 +42,12 @@ For OpenRC, set `ROSTRA_CONFIG` and `ROSTRA_WORKDIR` in `/etc/conf.d/rostra` to 
 Configuration fields, protocol names and rule-set formats keep their upstream names.
 Check the [migration guide](/migration/) for changes between upstream versions.
 
+### REALITY
+
+The server now checks the client clock by default. The default
+[max_time_difference](/configuration/shared/tls/#max_time_difference) is `1h`.
+Synchronize the client and server clocks before switching services.
+
 ## Development and releases
 
 Build the CLI from `cmd/rostra` with `make build` or install it with `make install`.

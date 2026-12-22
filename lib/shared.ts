@@ -5,7 +5,7 @@ export const site =
 export const gitConfig = {
   user: "fig0ut",
   repo: "rostra",
-  branch: "testing",
+  branch: "dev/reality-hardening",
 };
 
 const revision = process.env.GITHUB_SHA?.slice(0, 12);

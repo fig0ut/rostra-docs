@@ -938,7 +938,11 @@ A hexadecimal string with zero to eight digits.
 
 The maximum time difference between the server and the client.
 
-Check disabled if empty.
+`1h` is used by default. The client and server clocks must be within this interval.
+
+The server remembers a hash of each authenticated ClientHello until its timestamp falls outside this interval.
+It forwards replayed connections to the handshake server. If the replay cache is full,
+it also forwards new connections until an entry expires.
 
 #### limit_fallback_upload / limit_fallback_download
 

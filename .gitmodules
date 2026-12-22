@@ -1,5 +1,5 @@
 [submodule "rostra"]
 	path = rostra
 	url = https://github.com/fig0ut/rostra.git
-	branch = testing
+	branch = dev/reality-hardening
 	shallow = true
