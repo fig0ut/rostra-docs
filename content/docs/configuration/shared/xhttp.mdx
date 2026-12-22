@@ -1,0 +1,359 @@
+---
+title: XHTTP
+---
+
+XHTTP is available in the `transport` field of inbounds and outbounds that support
+[V2Ray Transport](/configuration/shared/v2ray-transport/).
+
+`splithttp` is an alias for `xhttp`.
+
+### Structure
+
+```json
+{
+  "type": "xhttp",
+  "host": "",
+  "path": "/",
+  "mode": "auto",
+  "http_version": "",
+  "headers": {},
+  "x_padding_bytes": "100-1000",
+  "x_padding_obfs_mode": false,
+  "x_padding_method": "repeat-x",
+  "x_padding_placement": "queryInHeader",
+  "x_padding_key": "x_padding",
+  "x_padding_header": "X-Padding",
+  "session_id_placement": "path",
+  "session_id_key": "",
+  "session_id_table": "Base62",
+  "session_id_length": 16,
+  "seq_placement": "path",
+  "seq_key": "",
+  "uplink_http_method": "POST",
+  "uplink_data_placement": "auto",
+  "uplink_data_key": "",
+  "uplink_chunk_size": 0,
+  "server_max_header_bytes": 262144,
+  "sc_max_buffered_posts": 30,
+  "no_sse_header": false,
+  "no_grpc_header": false,
+  "sc_max_each_post_bytes": 1000000,
+  "sc_min_posts_interval_ms": 30,
+  "xmux": {
+    "max_connections": 3,
+    "h_max_request_times": "600-900",
+    "h_max_reusable_secs": "1800-3000"
+  }
+}
+```
+
+### Fields
+
+Fields that accept a range also accept a single integer. Both ends of the range are inclusive.
+For example, `"100-1000"` includes both `100` and `1000`. An omitted or all-zero range uses the default.
+
+#### host
+
+HTTP host. The client uses the TLS server name if available, otherwise the server address.
+
+The server verifies the host if set.
+
+#### path
+
+HTTP request path. The client and server paths must match.
+
+`/` is used by default.
+
+#### mode
+
+| Mode         | Upload                 | Download                  |
+|--------------|------------------------|---------------------------|
+| `packet-up`  | Multiple POST requests | Streaming GET request     |
+| `stream-up`  | Streaming POST request | Streaming GET request     |
+| `stream-one` | Streaming POST request | Response to the same POST |
+
+`auto` is used by default. In this mode, the server accepts all three modes.
+The client uses `packet-up` unless REALITY is enabled. With REALITY, it uses `stream-one`,
+or `stream-up` if [download_settings](#download_settings) is set.
+
+Streaming uploads require HTTP/2 or HTTP/3. A separate download endpoint can use HTTP/1.1.
+
+The table shows the default upload method. See [uplink_http_method](#uplink_http_method) to change it.
+
+#### http_version
+
+Available values: `1.1`, `2`, `3`.
+
+The client defaults to HTTP/1.1 without TLS and HTTP/2 with TLS. A single TLS ALPN value of `http/1.1` or `h3` selects that version.
+The server accepts HTTP/1.1 and HTTP/2 by default; setting a version restricts it to that version.
+
+HTTP/3 requires TLS and a build with QUIC support. REALITY uses HTTP/2.
+
+#### headers
+
+Extra request headers on the client and response headers on the server.
+
+Use [host](#host) to set the HTTP host.
+
+#### x_padding_bytes
+
+Padding size. The client must use a value within the range accepted by the server.
+
+The maximum is `65536`. `"100-1000"` is used by default.
+
+#### x_padding_obfs_mode
+
+Enable custom padding settings.
+
+Disabled by default. The client sends repeated `X` characters in the `Referer` header.
+
+#### x_padding_method
+
+| Method     | Padding                   | Size unit             |
+|------------|---------------------------|-----------------------|
+| `repeat-x` | Repeated `X` characters   | Characters            |
+| `tokenish` | Random letters and digits | Huffman-encoded bytes |
+
+`repeat-x` is used by default.
+
+#### x_padding_placement
+
+| Value           | Padding placement                                             |
+|-----------------|---------------------------------------------------------------|
+| `queryInHeader` | URL query parameter in the header named by `x_padding_header` |
+| `header`        | Value of the header named by `x_padding_header`               |
+| `cookie`        | Cookie named by `x_padding_key`                               |
+| `query`         | Request query parameter named by `x_padding_key`              |
+
+`queryInHeader` is used by default.
+
+#### x_padding_key
+
+Name of the padding query parameter or cookie.
+
+`x_padding` is used by default.
+
+#### x_padding_header
+
+Name of the padding header.
+
+`X-Padding` is used by default.
+
+#### session_id_placement, seq_placement
+
+Placement of the session ID and packet sequence number, respectively.
+The client and server must use the same placement for each field.
+
+Available values are `path`, `query`, `header` and `cookie`.
+
+`path` is used by default.
+
+#### session_id_key, seq_key
+
+Names of the session ID and packet sequence number. The names must match on both sides.
+These fields are ignored when the corresponding placement is `path`.
+
+| Placement           | Default session ID key | Default sequence key |
+|---------------------|------------------------|----------------------|
+| `header`            | `X-Session`            | `X-Seq`              |
+| `query` or `cookie` | `x_session`            | `x_seq`              |
+
+#### session_id_table
+
+Character set used by the client to generate session IDs. The client generates a UUID v4 by default.
+
+Available character sets are `ALPHABET`, `alphabet`, `Alphabet`, `BASE36`, `base36`, `Base62`, `HEX`, `hex` and `number`.
+
+A custom character set may contain ASCII letters, digits, `-`, `.`, `_` and `~`. Each character must be unique.
+
+#### session_id_length
+
+**Required** when `session_id_table` is set. Otherwise, omit this field.
+
+Session ID length, specified as an integer or a range from `1` to `4096`.
+The shortest ID must provide at least 31 bits of randomness.
+
+#### uplink_http_method
+
+HTTP method for uploads. The method is converted to uppercase. `POST` is used by default.
+
+`GET` requires `packet-up`. The server identifies packet uploads by their sequence number, even with `GET`.
+
+`HEAD`, `CONNECT` and `OPTIONS` are reserved.
+
+#### uplink_data_placement
+
+| Value    | Client upload                   | Server reads from                        |
+|----------|---------------------------------|------------------------------------------|
+| `auto`   | Request body                    | Headers, cookies and body, in that order |
+| `body`   | Request body                    | Request body                             |
+| `header` | Base64url-encoded header chunks | Headers                                  |
+| `cookie` | Base64url-encoded cookie chunks | Cookies                                  |
+
+`auto` is used by default. The server concatenates the data from all three sources in this mode.
+
+Header and cookie uploads require `packet-up`. Streaming uploads always use the request body.
+
+Chunks use unpadded base64url encoding, compatible with Xray. Each chunk except the last must contain
+at least 64 encoded characters. The server rejects invalid encoding, duplicate chunks and gaps in the sequence.
+
+#### uplink_data_key
+
+Prefix for chunk names. Headers use `<key>-0`, `<key>-1` and so on. Cookies use `<key>_0`, `<key>_1` and so on.
+
+The default is `x_data` for `cookie` and `X-Data` for other placements.
+If the client uses `cookie` and the server uses `auto`, explicitly set the same key on both sides.
+
+Chunk names must not conflict with session metadata, padding, custom headers or cookies.
+
+#### uplink_chunk_size
+
+Number of encoded characters per header or cookie chunk. The client samples the range for each chunk.
+
+The default is `"3000-4000"` for headers and `"2048-3072"` for cookies.
+Values below `64` are raised to `64`. The maximum is 32 MiB.
+
+[sc_max_each_post_bytes](#sc_max_each_post_bytes) limits the decoded size of the entire packet.
+
+For cookie uploads, the client reduces the packet size as needed to stay within Go's default limit of
+3000 cookies per request, including custom cookies, metadata and padding.
+The server's packet and header size limits still apply.
+
+#### server_max_header_bytes
+
+Maximum size of request headers in bytes for HTTP/1.1, HTTP/2 and HTTP/3.
+
+The range is `1024` to `33554432` (32 MiB). `262144` (256 KiB) is used by default.
+
+<Callout type="warn">
+
+Base64 encoding increases the data size by about a third, plus chunk names and padding.
+Reduce `sc_max_each_post_bytes` or increase the header limit on the server and any reverse proxy.
+A proxy may also limit the total size of the `Cookie` header. Xray's default header limit is 8192 bytes.
+
+</Callout>
+
+The following client configuration sends packets of up to 32 KiB in request headers.
+
+```json
+{
+  "type": "xhttp",
+  "mode": "packet-up",
+  "path": "/xhttp",
+  "uplink_http_method": "GET",
+  "uplink_data_placement": "header",
+  "uplink_data_key": "payload",
+  "uplink_chunk_size": "3000-4000",
+  "sc_max_each_post_bytes": 32768
+}
+```
+
+On the server, set `uplink_data_key` to `payload` and `uplink_data_placement` to `auto` or `header`.
+The server must accept packets at least as large as those sent by the client.
+
+#### download_settings
+
+Client only. Use a separate endpoint for the download GET request in `packet-up` or `stream-up` mode.
+
+```json
+{
+  "type": "xhttp",
+  "mode": "packet-up",
+  "path": "/upload",
+  "download_settings": {
+    "server": "download.example.com",
+    "server_port": 443,
+    "tls": {
+      "enabled": true,
+      "server_name": "download.example.com"
+    },
+    "transport": {
+      "type": "xhttp",
+      "host": "download.example.com",
+      "path": "/download",
+      "http_version": "2",
+      "xmux": {
+        "max_connections": 2
+      }
+    }
+  }
+}
+```
+
+`server`, `server_port` and `transport` are required. The transport type must be `xhttp` or `splithttp`.
+The download endpoint uses its own TLS and transport settings.
+Omitting `tls` sends downloads in plaintext. Omitted transport fields use their defaults.
+
+Both endpoints share the outbound dialer, routing and socket settings. A separate dialer or `detour`
+cannot be specified here. The outbound's DNS resolver rules apply to the download hostname even if
+the upload server is an IP address.
+
+<Callout type="info">
+
+Both endpoints must reach the same XHTTP inbound. If a reverse proxy uses different paths or hosts
+for uploads and downloads, route both to the same backend and preserve the session ID.
+
+</Callout>
+
+The client generates one session ID using the upload settings. Each endpoint encodes it using its own
+metadata settings. The outer transport controls upload encoding and packet size.
+
+Each endpoint has its own HTTP connection pool and XMUX counters. Idle connection settings apply to both pools.
+Closing the connection, failure of either endpoint or a setup timeout cancels both directions and releases
+the connections in both pools.
+
+`stream-one` and nested `download_settings` are not supported.
+
+#### sc_max_buffered_posts
+
+Maximum number of packets the server buffers for reordering.
+
+The range is `1` to `1024`. `30` is used by default.
+
+#### no_sse_header
+
+Server only. Omit `Content-Type: text/event-stream` from download responses.
+
+Disabled by default.
+
+#### no_grpc_header
+
+Client only. Omit `Content-Type: application/grpc` from streaming uploads.
+
+Disabled by default.
+
+#### sc_max_each_post_bytes
+
+Maximum size of an upload packet in bytes. The client samples the range once per connection.
+The server accepts packets up to the upper bound.
+
+The maximum is 16 MiB. `1000000` is used by default.
+
+#### sc_min_posts_interval_ms
+
+Client only. Minimum interval between packet uploads in milliseconds.
+
+The maximum is `60000`. `30` is used by default.
+
+<Callout type="info">
+
+With an Xray client, a 1 ms interval can cause TCP resets when sending encoded uploads over HTTP/1.1.
+Keep the default interval or use HTTP/2 or HTTP/3.
+
+</Callout>
+
+#### xmux
+
+Client HTTP connection reuse settings. These are independent of [Multiplex](/configuration/shared/multiplex/).
+
+| Field                 | Description                                                                   |
+|-----------------------|-------------------------------------------------------------------------------|
+| `max_connections`     | Target number of connections, up to `1024`. Conflicts with `max_concurrency`. |
+| `max_concurrency`     | Maximum number of concurrent streams per connection.                          |
+| `c_max_reuse_times`   | Maximum number of streams assigned to a connection over its lifetime.         |
+| `h_max_request_times` | Maximum number of HTTP requests per connection.                               |
+| `h_max_reusable_secs` | Maximum connection reuse time in seconds.                                     |
+| `h_keep_alive_period` | Keepalive interval in seconds. `0` uses 30 seconds. `-1` disables keepalive.  |
+
+The limits accept integers or ranges. Omitting `xmux` or setting it to an empty object uses the values
+in [Structure](#structure). If any option is configured, omitted limits are unlimited.

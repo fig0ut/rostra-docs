@@ -127,6 +127,7 @@
       "pre-match",
       "multiplex",
       "v2ray-transport",
+      "xhttp",
       "udp-over-tcp",
       "udp-nat",
       "tcp-brutal",

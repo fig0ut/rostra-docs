@@ -1,0 +1,352 @@
+---
+title: XHTTP
+---
+
+在支持 [V2Ray 传输层](/configuration/shared/v2ray-transport/) 的入站和出站中，可通过 `transport` 字段配置 XHTTP。
+
+`splithttp` 是 `xhttp` 的别名。
+
+### 结构
+
+```json
+{
+  "type": "xhttp",
+  "host": "",
+  "path": "/",
+  "mode": "auto",
+  "http_version": "",
+  "headers": {},
+  "x_padding_bytes": "100-1000",
+  "x_padding_obfs_mode": false,
+  "x_padding_method": "repeat-x",
+  "x_padding_placement": "queryInHeader",
+  "x_padding_key": "x_padding",
+  "x_padding_header": "X-Padding",
+  "session_id_placement": "path",
+  "session_id_key": "",
+  "session_id_table": "Base62",
+  "session_id_length": 16,
+  "seq_placement": "path",
+  "seq_key": "",
+  "uplink_http_method": "POST",
+  "uplink_data_placement": "auto",
+  "uplink_data_key": "",
+  "uplink_chunk_size": 0,
+  "server_max_header_bytes": 262144,
+  "sc_max_buffered_posts": 30,
+  "no_sse_header": false,
+  "no_grpc_header": false,
+  "sc_max_each_post_bytes": 1000000,
+  "sc_min_posts_interval_ms": 30,
+  "xmux": {
+    "max_connections": 3,
+    "h_max_request_times": "600-900",
+    "h_max_reusable_secs": "1800-3000"
+  }
+}
+```
+
+### 字段
+
+支持范围的字段也可以使用单个整数。范围包含两端的值，例如 `"100-1000"` 包含 `100` 和 `1000`。
+省略该字段或范围两端均为零时，使用默认值。
+
+#### host
+
+HTTP 主机名。客户端默认使用 TLS 服务器名称，未设置时使用服务器地址。
+
+如果设置，服务端将验证主机名。
+
+#### path
+
+HTTP 请求路径。客户端与服务端的路径必须一致。
+
+默认使用 `/`。
+
+#### mode
+
+| 模式         | 上传           | 下载                 |
+|--------------|----------------|----------------------|
+| `packet-up`  | 多个 POST 请求 | 流式 GET 请求        |
+| `stream-up`  | 流式 POST 请求 | 流式 GET 请求        |
+| `stream-one` | 流式 POST 请求 | 同一 POST 请求的响应 |
+
+默认使用 `auto`。在此模式下，服务端接受以上三种模式。
+客户端通常使用 `packet-up`。启用 REALITY 时使用 `stream-one`，如果同时设置了
+[download_settings](#download_settings)，则使用 `stream-up`。
+
+流式上传需要 HTTP/2 或 HTTP/3。独立的下载端点可以使用 HTTP/1.1。
+
+表中列出的是默认上传方法，可通过 [uplink_http_method](#uplink_http_method) 修改。
+
+#### http_version
+
+可用值：`1.1`、`2`、`3`。
+
+未启用 TLS 时，客户端默认使用 HTTP/1.1；启用 TLS 时默认使用 HTTP/2。TLS ALPN 仅包含 `http/1.1` 或 `h3` 时，会选择对应版本。
+服务端默认接受 HTTP/1.1 和 HTTP/2；设置版本后仅接受该版本。
+
+HTTP/3 需要 TLS 和包含 QUIC 支持的构建。REALITY 使用 HTTP/2。
+
+#### headers
+
+客户端的额外请求头和服务端的额外响应头。
+
+请使用 [host](#host) 设置 HTTP 主机名。
+
+#### x_padding_bytes
+
+填充大小。客户端的取值必须在服务端接受的范围内。
+
+上限为 `65536`。默认使用 `"100-1000"`。
+
+#### x_padding_obfs_mode
+
+启用自定义填充设置。
+
+默认禁用。此时客户端在 `Referer` 请求头中发送重复的 `X` 字符。
+
+#### x_padding_method
+
+| 方法       | 填充内容        | 大小单位               |
+|------------|-----------------|------------------------|
+| `repeat-x` | 重复的 `X` 字符 | 字符数                 |
+| `tokenish` | 随机字母和数字  | Huffman 编码后的字节数 |
+
+默认使用 `repeat-x`。
+
+#### x_padding_placement
+
+| 值              | 填充位置                                         |
+|-----------------|--------------------------------------------------|
+| `queryInHeader` | `x_padding_header` 指定的请求头中的 URL 查询参数 |
+| `header`        | `x_padding_header` 指定的请求头的值              |
+| `cookie`        | `x_padding_key` 指定的 Cookie                    |
+| `query`         | `x_padding_key` 指定的请求查询参数               |
+
+默认使用 `queryInHeader`。
+
+#### x_padding_key
+
+填充查询参数或 Cookie 的名称。
+
+默认使用 `x_padding`。
+
+#### x_padding_header
+
+用于填充的 HTTP 标头名称。
+
+默认使用 `X-Padding`。
+
+#### session_id_placement, seq_placement
+
+分别指定会话 ID 和数据包序号的位置。每个字段的设置在客户端和服务端必须一致。
+
+可用值为 `path`、`query`、`header` 和 `cookie`。
+
+默认使用 `path`。
+
+#### session_id_key, seq_key
+
+分别指定会话 ID 和数据包序号的名称。客户端与服务端的名称必须一致。
+位置为 `path` 时忽略对应的字段。
+
+| 位置                | 会话 ID 的默认名称 | 序号的默认名称 |
+|---------------------|--------------------|----------------|
+| `header`            | `X-Session`        | `X-Seq`        |
+| `query` 或 `cookie` | `x_session`        | `x_seq`        |
+
+#### session_id_table
+
+客户端生成会话 ID 时使用的字符集。默认生成 UUID v4。
+
+可用字符集为 `ALPHABET`、`alphabet`、`Alphabet`、`BASE36`、`base36`、`Base62`、`HEX`、`hex` 和 `number`。
+
+自定义字符集可以包含 ASCII 字母、数字、`-`、`.`、`_` 和 `~`。字符不能重复。
+
+#### session_id_length
+
+设置 `session_id_table` 时**必填**，否则请省略此字段。
+
+会话 ID 的长度。可使用 `1` 至 `4096` 之间的整数或范围。
+最短的会话 ID 必须提供至少 31 位随机性。
+
+#### uplink_http_method
+
+上传使用的 HTTP 方法。方法名自动转换为大写。默认使用 `POST`。
+
+`GET` 仅适用于 `packet-up`。即使使用 `GET`，服务端也会通过序号识别分包上传请求。
+
+`HEAD`、`CONNECT` 和 `OPTIONS` 为保留方法。
+
+#### uplink_data_placement
+
+| 值       | 客户端上传                   | 服务端读取顺序                  |
+|----------|------------------------------|---------------------------------|
+| `auto`   | 请求体                       | 依次读取请求头、Cookie 和请求体 |
+| `body`   | 请求体                       | 请求体                          |
+| `header` | Base64url 编码的请求头分块   | 请求头                          |
+| `cookie` | Base64url 编码的 Cookie 分块 | Cookie                          |
+
+默认使用 `auto`。在此模式下，服务端按表中顺序拼接三处的数据。
+
+通过请求头或 Cookie 上传时必须使用 `packet-up`。流式上传始终使用请求体。
+
+分块采用与 Xray 兼容的无填充 base64url 编码。除最后一块外，每个分块至少包含 64 个编码字符。
+服务端会拒绝编码无效、分块重复或编号不连续的请求。
+
+#### uplink_data_key
+
+分块名称的前缀。请求头使用 `<key>-0`、`<key>-1` 等，Cookie 使用 `<key>_0`、`<key>_1` 等。
+
+`cookie` 默认使用 `x_data`，其他位置默认使用 `X-Data`。
+客户端使用 `cookie`、服务端使用 `auto` 时，请在两端明确指定相同的前缀。
+
+分块名称不能与会话元数据、填充、自定义请求头或 Cookie 冲突。
+
+#### uplink_chunk_size
+
+每个请求头或 Cookie 分块包含的编码字符数。客户端为每个分块单独取值。
+
+请求头默认使用 `"3000-4000"`，Cookie 默认使用 `"2048-3072"`。
+小于 `64` 的值会提高至 `64`。上限为 32 MiB。
+
+[sc_max_each_post_bytes](#sc_max_each_post_bytes) 限制整个数据包解码后的大小。
+
+通过 Cookie 上传时，客户端会根据需要减小数据包，以满足 Go 默认每个请求最多 3000 个 Cookie 的限制。
+自定义 Cookie、元数据和填充也计入此限制。服务端对数据包和请求头的大小限制仍然适用。
+
+#### server_max_header_bytes
+
+服务端允许的最大请求头大小，单位为字节。适用于 HTTP/1.1、HTTP/2 和 HTTP/3。
+
+范围为 `1024` 至 `33554432`（32 MiB）。默认使用 `262144`（256 KiB）。
+
+<Callout type="warn">
+
+Base64 编码使数据大小增加约三分之一，此外还要计入分块名称和填充。
+请减小 `sc_max_each_post_bytes`，或提高服务端和反向代理的请求头上限。
+代理还可能限制整个 `Cookie` 请求头的大小。Xray 的默认请求头上限为 8192 字节。
+
+</Callout>
+
+以下客户端配置通过请求头上传数据包，每个数据包最大为 32 KiB。
+
+```json
+{
+  "type": "xhttp",
+  "mode": "packet-up",
+  "path": "/xhttp",
+  "uplink_http_method": "GET",
+  "uplink_data_placement": "header",
+  "uplink_data_key": "payload",
+  "uplink_chunk_size": "3000-4000",
+  "sc_max_each_post_bytes": 32768
+}
+```
+
+服务端应将 `uplink_data_key` 设为 `payload`，将 `uplink_data_placement` 设为 `auto` 或 `header`。
+服务端允许的数据包大小上限必须大于或等于客户端发送的数据包大小。
+
+#### download_settings
+
+仅客户端。为 `packet-up` 或 `stream-up` 模式下的下载 GET 请求指定独立的端点。
+
+```json
+{
+  "type": "xhttp",
+  "mode": "packet-up",
+  "path": "/upload",
+  "download_settings": {
+    "server": "download.example.com",
+    "server_port": 443,
+    "tls": {
+      "enabled": true,
+      "server_name": "download.example.com"
+    },
+    "transport": {
+      "type": "xhttp",
+      "host": "download.example.com",
+      "path": "/download",
+      "http_version": "2",
+      "xmux": {
+        "max_connections": 2
+      }
+    }
+  }
+}
+```
+
+`server`、`server_port` 和 `transport` 为必填项。传输类型必须为 `xhttp` 或 `splithttp`。
+下载端点使用独立的 TLS 和传输设置。省略 `tls` 时使用明文传输，省略的传输字段使用各自的默认值。
+
+两个端点共用出站的拨号器、路由和套接字设置，不能在此单独指定拨号器或 `detour`。
+即使上传服务器使用 IP 地址，下载域名仍遵循出站的 DNS 解析器选择规则。
+
+<Callout type="info">
+
+两个端点必须连接到同一个 XHTTP 入站。如果反向代理为上传和下载使用不同的路径或主机名，
+请将两者转发到同一个后端并保留会话 ID。
+
+</Callout>
+
+客户端根据上传设置生成一个会话 ID，再按照两个端点各自的元数据设置写入请求。
+上传编码和数据包大小由外层传输配置控制。
+
+两个端点各有独立的 HTTP 连接池和 XMUX 计数器。空闲连接设置对两个连接池都生效。
+关闭连接、任一端点出错或建连超时，都会取消双向传输并释放在两个连接池中占用的连接。
+
+不支持 `stream-one` 或嵌套的 `download_settings`。
+
+#### sc_max_buffered_posts
+
+服务端为重排数据包而缓冲的最大包数。
+
+范围为 `1` 至 `1024`。默认使用 `30`。
+
+#### no_sse_header
+
+仅服务端。在下载响应中省略 `Content-Type: text/event-stream`。
+
+默认禁用。
+
+#### no_grpc_header
+
+仅客户端。在流式上传中省略 `Content-Type: application/grpc`。
+
+默认禁用。
+
+#### sc_max_each_post_bytes
+
+上传数据包的大小上限，单位为字节。客户端为每个连接从范围中取值，服务端接受不超过范围上限的数据包。
+
+上限为 16 MiB。默认使用 `1000000`。
+
+#### sc_min_posts_interval_ms
+
+仅客户端。分包上传的最小间隔，单位为毫秒。
+
+上限为 `60000`。默认使用 `30`。
+
+<Callout type="info">
+
+Xray 客户端通过 HTTP/1.1 编码上传时，1 毫秒的间隔可能导致 TCP 连接重置。
+请保留默认间隔或使用 HTTP/2 或 HTTP/3。
+
+</Callout>
+
+#### xmux
+
+客户端的 HTTP 连接复用设置，独立于[多路复用](/configuration/shared/multiplex/)。
+
+| 字段                  | 描述                                                   |
+|-----------------------|--------------------------------------------------------|
+| `max_connections`     | 目标连接数，上限为 `1024`。与 `max_concurrency` 冲突。 |
+| `max_concurrency`     | 每个连接的最大并发流数。                               |
+| `c_max_reuse_times`   | 每个连接在其生命周期内可分配的最大流数。               |
+| `h_max_request_times` | 每个连接的最大 HTTP 请求数。                           |
+| `h_max_reusable_secs` | 连接可复用的最长时间，单位为秒。                       |
+| `h_keep_alive_period` | 保活间隔，单位为秒。`0` 使用 30 秒，`-1` 禁用保活。    |
+
+各项上限可使用整数或范围。省略 `xmux` 或使用空对象时，使用[结构](#结构)中列出的值。
+设置任一选项后，未指定的上限不受限制。
